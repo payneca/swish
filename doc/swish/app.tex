@@ -142,6 +142,45 @@ There are several constraints to consider when deploying Swish scripts.
     Scripts will fail if the current drive is not the drive containing the script.
 \end{itemize}
 
+\subsubsection {Contributions}\label{sec:contributions}
+
+A contribution is a library shared by scripts.
+To install a contribution, place its source in a contribution directory
+using the usual Chez Scheme convention, so that library \code{(foo bar)}
+is in \code{foo/bar.ss} relative to that directory.
+Scripts and the REPL can import contributions without further configuration.
+
+Swish searches the following contribution directories in order, skipping
+any that do not exist:
+\begin{enumerate}
+  \item each directory listed in the \code{SWISH\_CONTRIB\_DIR} environment
+    variable, separated by \code{:} (\code{;} on Windows),
+  \item the user directory, \code{\$XDG\_DATA\_HOME/swish/contrib}, which
+    defaults to \code{\$HOME/.local/share/swish/contrib}
+    (\code{\%LOCALAPPDATA\%{\textbackslash}swish{\textbackslash}contrib} on Windows), and
+  \item the system directory, \code{share/swish/contrib} under the
+    installation prefix, such as \code{/usr/local/share/swish/contrib}.
+    Swish locates it relative to the Swish executable, which is installed in
+    \code{lib/swish\var{version}/\var{machine-type}} under the same prefix.
+\end{enumerate}
+These directories follow any directories already in \code{library-directories},
+so libraries next to a script take precedence.
+
+Swish compiles a contribution when it is first imported and recompiles it when
+its source, or the source of a contribution it imports, changes.
+The compiled code goes in a cache directory,
+\code{\$XDG\_CACHE\_HOME/swish/contrib}, which defaults to
+\code{\$HOME/.cache/swish/contrib}
+(\code{\%LOCALAPPDATA\%{\textbackslash}swish{\textbackslash}cache{\textbackslash}contrib}
+on Windows), so contribution directories may be read-only.
+Each contribution directory has its own subdirectory of the cache that
+also depends on the versions of Swish and Chez Scheme.
+Other libraries imported by scripts are loaded from source, as usual.
+
+To keep builds from depending on libraries installed by the user,
+\code{swish-build} does not search contribution directories unless the
+\lopt{allow-contrib} option is specified.
+
 \subsection {Linked Programs}
 
 A linked program is simply a Scheme object file that begins
@@ -706,5 +745,51 @@ The \code{define-foreign} macro defines two procedures: \code{\var{name}*}
 is a raw foreign procedure that expects the specified argument types and returns
 a \code{ptr} value, while \var{name} is a wrapper that calls \code{\var{name}*}
 and raises an \code{io-error} if it returns an error pair.
+
+\subsection{Contributions}
+
+\defineentry{contrib-directories}
+\begin{procedure}
+  \code{(contrib-directories)}
+\end{procedure}
+\returns{} a list of \code{(\var{source-dir} . \var{object-dir})} pairs
+
+The \code{contrib-directories} procedure returns the existing contribution
+directories in the order described in Section~\ref{sec:contributions}.
+Each \var{source-dir} is a real path, and each \var{object-dir} is the
+corresponding subdirectory of the cache, which may not exist yet.
+The result is suitable for \code{library-directories}.
+
+\defineentry{enable-contribs!}
+\begin{procedure}
+  \code{(enable-contribs!)}
+\end{procedure}
+\returns{} unspecified
+
+The \code{enable-contribs!} procedure appends the result of
+\code{contrib-directories} to \code{library-directories}, sets
+\code{compile-imported-libraries} to \code{\#t}, and installs a
+\code{compile-library-handler} that compiles contributions into the cache.
+The handler loads other libraries from source unless
+\code{compile-imported-libraries} was already true or \code{compile-profile}
+is true.
+If there are no contribution directories, \code{enable-contribs!} changes nothing.
+Calling \code{enable-contribs!} again has no effect until \code{disable-contribs!}
+is called.
+
+Swish calls \code{enable-contribs!} before it runs a script or starts the REPL.
+
+\defineentry{disable-contribs!}
+\begin{procedure}
+  \code{(disable-contribs!)}
+\end{procedure}
+\returns{} unspecified
+
+The \code{disable-contribs!} procedure undoes the effect of \code{enable-contribs!}:
+it removes the contribution directories from \code{library-directories} and
+restores \code{compile-imported-libraries} and \code{compile-library-handler}.
+The \code{swish-build} script calls \code{disable-contribs!} and adds the
+result of \code{contrib-directories} to its library directories only when the
+\lopt{allow-contrib} option is specified.
 
 \input{swish/testing.tex}

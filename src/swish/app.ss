@@ -36,6 +36,7 @@
    (swish app-io)
    (swish application)
    (swish cli)
+   (swish contrib)
    (swish erlang)
    (swish errors)
    (swish event-mgr)
@@ -177,6 +178,7 @@
           (unless (opt 'quiet)
             (print-banner #f)
             (flush-output-port))
+          (enable-contribs!)
           (try-import)
           (parameterize ([waiter-prompt-string (if (opt 'quiet) "" ">")]
                          [repl-level (+ (repl-level) 1)])
@@ -190,6 +192,7 @@
                          [app:name script-file]
                          [app:path script-file]
                          [app:config #f])
+            (enable-contribs!)
             (try-import)
             ;; use exit handler installed by the script, if any
             (match (try (load script-file))

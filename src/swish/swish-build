@@ -36,6 +36,8 @@
    [output-file -o (string "<output>") "compile to <output>; see details"]
    [libdirs -L (list "<libdir>") "add <libdir> to library-directories"]
    [srcdirs -s (list "<srcdir>") "add <srcdir> to source-directories"]
+   [allow-contrib --allow-contrib bool
+     "search contribution directories for libraries; see details"]
    [rt-libs --rtlib (list "<lib>" ...)
      '("visit compiled libraries <lib> ... before compiling <source>;"
        "these libraries are added to <output> unless the target is a"
@@ -238,7 +240,11 @@
        "If a program loads other compiled libraries explicitly at run time, it must also load"
        "any --rtlib libraries they require."
        "The compiler skips --rtlib libraries during whole-library or whole-program"
-       "optimization.\n")]
+       "optimization.\n"
+       "\n"
+       "Scripts and the REPL search contribution directories for libraries."
+       who "does not search these directories unless --allow-contrib is specified,"
+       "so that a build does not depend on libraries installed by the user.\n")]
     [(all examples)
      (printf "Examples:\n")
      (newline)
@@ -604,6 +610,9 @@
   (lambda (srcdirs)
     (source-directories (append srcdirs (source-directories))))])
 
+;; Contributions are available only with --allow-contrib.
+(disable-contribs!)
+
 (cond
  [(zero? (hashtable-size (opt))) (usage #t '() #f)]
  [(opt 'help) =>
@@ -645,7 +654,9 @@
          [libdirs (fold-right
                    (lambda (x acc)
                      (append (parse-library x) acc))
-                   (library-directories)
+                   (if (opt 'allow-contrib)
+                       (append (library-directories) (contrib-directories))
+                       (library-directories))
                    (or (opt 'libdirs) '()))]
          [rt-libs (resolve-rt-libs (or (opt 'rt-libs) '()) libdirs)])
     (verbosity (or (opt 'verbose) 0))
